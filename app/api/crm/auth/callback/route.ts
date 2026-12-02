@@ -1,0 +1,4 @@
+import { NextResponse } from "next/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+export const runtime="nodejs";
+export async function GET(request:Request){const url=new URL(request.url);const rawNext=url.searchParams.get("next")??"/crm";let next=new URL("/crm",url.origin);try{const candidate=new URL(rawNext,url.origin);if(rawNext.startsWith("/")&&candidate.origin===url.origin)next=candidate}catch{}const code=url.searchParams.get("code");if(code){try{const supabase=await createSupabaseServerClient();const {error}=await supabase.auth.exchangeCodeForSession(code);if(!error)return NextResponse.redirect(next,{headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}})}catch{}}return NextResponse.redirect(new URL("/crm/login?error=auth_link",url.origin),{headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}})}

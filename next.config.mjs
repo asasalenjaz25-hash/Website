@@ -27,6 +27,22 @@ const RETIRED = {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false, // theme scripts are not idempotent under double-invoke
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return Object.entries(RETIRED).map(([source, destination]) => ({
       source,
