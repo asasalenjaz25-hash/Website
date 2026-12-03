@@ -35,25 +35,12 @@ function loadScript(src) {
     const s = document.createElement("script");
     s.src = src;
     s.async = false;
+    const nonce = document.querySelector("script[nonce]")?.nonce;
+    if (nonce) s.nonce = nonce;
     s.onload = resolve;
     s.onerror = resolve; // never block the page on one missing vendor file
     document.body.appendChild(s);
   });
-}
-
-const cache = new Map();
-async function runInit(src) {
-  if (!cache.has(src)) {
-    cache.set(src, fetch(src).then((r) => r.text()).catch(() => ""));
-  }
-  const code = await cache.get(src);
-  if (!code) return;
-  try {
-    // indirect eval -> global scope, same as a classic <script> tag
-    (0, eval)(code);
-  } catch {
-    /* a plugin missing its markup on this route is not fatal */
-  }
 }
 
 function teardown() {
@@ -83,7 +70,7 @@ export default function ThemeScripts() {
       if (cancelled) return;
       for (const src of INITS) {
         if (cancelled) return;
-        await runInit(src);
+        await loadScript(src);
       }
       try {
         // odometer.min.js only auto-inits on DOMContentLoaded, which has
@@ -98,7 +85,11 @@ export default function ThemeScripts() {
       // The theme's preloader hides itself on window.load, which has already
       // fired for client-side navigations — clear it explicitly.
       const pre = document.getElementById("loading-screen");
-      if (pre) setTimeout(() => pre.classList.add("loaded"), 600);
+      if (pre) setTimeout(() => {
+        pre.style.opacity = "0";
+        pre.style.visibility = "hidden";
+        pre.style.pointerEvents = "none";
+      }, 600);
     });
     return () => {
       cancelled = true;
