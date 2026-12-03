@@ -15,15 +15,15 @@ const WHATSAPP_NUMBER = COMPANY.phones[0].tel.replace(/\D/g, "");
 
 // Customer details + order summary. With Stripe configured, "Pay" posts the
 // cart (SKU ids and quantities only) to /api/checkout and redirects to Stripe
-// Checkout. Without it, the order goes to WhatsApp instead, pre-filled.
+// Checkout. WhatsApp remains an explicit secondary contact option.
 // Field markup and validation follow QuoteForm.jsx.
-export default function CheckoutForm({ paymentsReady }) {
+export default function CheckoutForm({ paymentsReady, account }) {
   const hydrated = useHydrated();
   const lines = useCart();
-  const [values, setValues] = useState(EMPTY_CUSTOMER);
+  const [values, setValues] = useState({ ...EMPTY_CUSTOMER, name: account?.name || "", email: account?.email || "" });
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState(null); // "submitting" | "error" | "whatsapp" | null
-  const [online, setOnline] = useState(paymentsReady);
+  const online = paymentsReady;
   const [cancelled, setCancelled] = useState(false);
   const [minDate, setMinDate] = useState(undefined);
   const summaryRef = useRef(null);
@@ -69,8 +69,8 @@ export default function CheckoutForm({ paymentsReady }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!online) return sendWhatsApp();
     if (!check()) return;
+    if (!online) { setStatus("unavailable"); return; }
     setStatus("submitting");
     try {
       const res = await fetch("/api/checkout", {
@@ -84,8 +84,7 @@ export default function CheckoutForm({ paymentsReady }) {
         return;
       }
       if (res.status === 503) {
-        setOnline(false);
-        setStatus(null);
+        setStatus("unavailable");
         return;
       }
       setStatus("error");
@@ -103,7 +102,7 @@ export default function CheckoutForm({ paymentsReady }) {
       </span>
     ) : null;
 
-  const textField = (name, label, { type = "text", required = true, autoComplete, inputMode, placeholder, min, icon } = {}) => (
+  const textField = (name, label, { type = "text", required = true, autoComplete, inputMode, placeholder, min, icon, readOnly = false } = {}) => (
     <div className={`contact-two-form ${formStyles.field}`}>
       <label htmlFor={id(name)} className="tw-mb-3">
         {label} {required ? <span className={formStyles.req} aria-hidden="true">*</span> : <span className={formStyles.optional}>(optional)</span>}
@@ -124,6 +123,7 @@ export default function CheckoutForm({ paymentsReady }) {
           inputMode={inputMode}
           placeholder={placeholder}
           min={min}
+          readOnly={readOnly}
         />
         {icon ? (
           <span className={`position-absolute top-50 translate-middle-y end-0 tw-me-4 tw-text-xl ${formStyles.inputIcon}`} aria-hidden="true">
@@ -174,10 +174,11 @@ export default function CheckoutForm({ paymentsReady }) {
           )}
 
           <h2 className={styles.formHeading}>Contact details</h2>
+          <p className={formStyles.note}>Signed in as <strong>{account.email}</strong>. Your verified account is attached to this order.</p>
           <div className="row">
             <div className="col-md-6">{textField("name", "Your name", { autoComplete: "name", icon: "ph-user" })}</div>
             <div className="col-md-6">{textField("phone", "Phone", { type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "05X XXX XXXX", icon: "ph-phone" })}</div>
-            <div className="col-12">{textField("email", "Email", { type: "email", autoComplete: "email", icon: "ph-envelope" })}</div>
+            <div className="col-12">{textField("email", "Verified account email", { type: "email", autoComplete: "email", icon: "ph-envelope", readOnly: true })}</div>
           </div>
 
           <h2 className={styles.formHeading}>Address</h2>
@@ -220,16 +221,12 @@ export default function CheckoutForm({ paymentsReady }) {
           </div>
 
           <div className={styles.payActions}>
-            {online ? (
-              <PrimaryButton type="submit" className="w-100" disabled={submitting} aria-disabled={submitting || undefined}>
-                {submitting ? "Opening secure payment…" : `Pay ${formatAED(t.total)} securely`}
-              </PrimaryButton>
-            ) : (
-              <button type="submit" className={`${styles.btn} ${styles.btnWhatsApp} w-100`}>
-                <i className="ph ph-whatsapp-logo" aria-hidden="true"></i>
-                Send order on WhatsApp
-              </button>
-            )}
+            <PrimaryButton type="submit" className="w-100" disabled={submitting || !online} aria-disabled={submitting || !online || undefined}>
+              {submitting ? "Opening secure payment…" : online ? `Pay ${formatAED(t.total)} by card` : "Stripe card checkout"}
+            </PrimaryButton>
+            <button type="button" className={`${styles.btn} ${styles.btnGhost} w-100`} onClick={sendWhatsApp}>
+              <i className="ph ph-whatsapp-logo" aria-hidden="true"></i> Confirm by WhatsApp instead
+            </button>
           </div>
 
           <div aria-live="polite">
@@ -239,12 +236,12 @@ export default function CheckoutForm({ paymentsReady }) {
                 on the number above to confirm site details and your date.
               </p>
             )}
-            {!online && status !== "whatsapp" && (
+            {!online && (
               <p className={formStyles.note}>
-                Online card payment isn&rsquo;t switched on yet. This opens a WhatsApp chat with {COMPANY.phones[0].label} with your order filled
-                in; our team confirms it with you there.
+                Secure card checkout is not active yet. The account and order are ready; an administrator must add the Stripe secret key in Vercel to accept card payments.
               </p>
             )}
+            {status === "unavailable" && <p className={formStyles.status} role="alert">Stripe is not configured for this deployment yet. Your order has not been charged.</p>}
             {status === "error" && (
               <p className={formStyles.status}>
                 We couldn&rsquo;t open the payment page. Please try again, or call{" "}

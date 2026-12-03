@@ -1,5 +1,9 @@
 import "./globals.css";
 import ThemeScripts from "@/components/ThemeScripts";
+import { Open_Sans, Poppins } from "next/font/google";
+
+const poppins = Poppins({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-poppins" });
+const openSans = Open_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-open-sans" });
 
 export const metadata = {
   title: "Repio - cleaning repair handyman Services Multipurpose Template",
@@ -28,16 +32,10 @@ const THEME_CSS = [
   "/assets/css/brand-overrides.css",
 ];
 
-const FONTS =
-  "https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap";
-
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${poppins.variable} ${openSans.variable}`}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href={FONTS} />
         {THEME_CSS.map((href) => (
           <link key={href} rel="stylesheet" href={href} />
         ))}

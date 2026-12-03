@@ -7,11 +7,12 @@ import ShopHero from "@/components/shop/ShopHero";
 import { getStripe, isStripeSession } from "@/components/shop/stripe-server";
 import styles from "./Shop.module.css";
 
-async function loadSession(sessionId) {
+async function loadSession(sessionId, accountId) {
   const stripe = getStripe();
   if (!stripe || !isStripeSession(sessionId)) return null;
   try {
-    return await stripe.checkout.sessions.retrieve(sessionId, { expand: ["line_items"] });
+    const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["line_items"] });
+    return session.metadata?.account_id === accountId ? session : null;
   } catch {
     return null;
   }
@@ -19,8 +20,8 @@ async function loadSession(sessionId) {
 
 // Stripe redirects here after payment. The session is read on the server, so
 // the page only says "paid" when Stripe says so.
-export default async function OrderSuccessPage({ sessionId }) {
-  const session = await loadSession(sessionId);
+export default async function OrderSuccessPage({ sessionId, accountId }) {
+  const session = await loadSession(sessionId, accountId);
   const paid = session?.payment_status === "paid";
   const ref = session?.metadata?.order_ref || session?.client_reference_id;
   const phone = COMPANY.phones[0];

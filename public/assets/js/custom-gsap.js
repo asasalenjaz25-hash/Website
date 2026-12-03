@@ -28,12 +28,12 @@ if ($(window).width() > 768 && $(".tw-char-animation").length > 0) {
         });
         const itemSplitted = new SplitText(splitTextLine, {
             type: "chars, words",
+            // Inline wrappers keep characters flowing in words. SplitText's
+            // default div wrappers stack every character on its own line.
+            tag: "span",
         });
         gsap.set(splitTextLine, {
             perspective: 300
-        });
-        itemSplitted.split({
-            type: "chars, words"
         });
         tl.from(itemSplitted.chars, {
             duration: 1,

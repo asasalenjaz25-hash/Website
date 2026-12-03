@@ -26,12 +26,19 @@
   --body: 217 20% 35%;  /* Body */
 
   /* Type: Poppins headings, Open Sans body */
-  --heading-font: "Poppins", sans-serif;
-  --body-font: "Open Sans", sans-serif;
-  --rethink-font: "Poppins", sans-serif;
-  --rurbanist-font: "Poppins", sans-serif;
-  --oswald-font: "Poppins", sans-serif;
-  --nunito-font: "Open Sans", sans-serif;
+  --heading-font: var(--font-poppins), "Poppins", sans-serif;
+  --body-font: var(--font-open-sans), "Open Sans", sans-serif;
+  --rethink-font: var(--font-poppins), "Poppins", sans-serif;
+  --rurbanist-font: var(--font-poppins), "Poppins", sans-serif;
+  --oswald-font: var(--font-poppins), "Poppins", sans-serif;
+  --nunito-font: var(--font-open-sans), "Open Sans", sans-serif;
+  --tj-ff-heading: var(--heading-font);
+  --tj-ff-body: var(--body-font);
+}
+
+/* The theme used a third font only in the preloader's shorthand declarations. */
+.loading-screen .animation-preloader .txt-loading {
+  font-family: var(--heading-font) !important;
 }
 
 /* Navy text on gold, never white (contrast 7.9:1 vs 1.9:1) */

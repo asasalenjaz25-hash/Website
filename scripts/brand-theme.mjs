@@ -14,8 +14,8 @@ const SRC = path.join(ROOT, "public/assets/css/main.css");
 const OUT = path.join(ROOT, "public/assets/css/brand-overrides.css");
 
 const FONTS = [
-  [/"?Parkinsans"?/g, '"Poppins"'],
-  [/"?Roboto"?/g, '"Open Sans"'],
+  [/"?Parkinsans"?/g, 'var(--font-poppins), "Poppins"'],
+  [/"?Roboto"?/g, 'var(--font-open-sans), "Open Sans"'],
 ];
 
 function mapFont(value) {
