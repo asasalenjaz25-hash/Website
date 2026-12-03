@@ -10,6 +10,10 @@ export const metadata = {
 
 export const viewport = { width: "device-width", initialScale: 1 };
 
+// The proxy sends a per-request CSP nonce. Keep HTML request-rendered so that
+// every inline Next.js hydration script receives the same nonce as the header.
+export const dynamic = "force-dynamic";
+
 // Original stylesheets, byte-for-byte, in the original load order.
 const THEME_CSS = [
   "/assets/css/bootstrap.min.css",
