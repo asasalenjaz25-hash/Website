@@ -9,6 +9,7 @@ const COMPANY_LINKS = [
   { label: "Projects", href: "/projects" },
   { label: "FAQ", href: "/faq" },
   { label: "Contact", href: "/contact" },
+  { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Request a Quote", href: QUOTE_HREF },
 ];
 
