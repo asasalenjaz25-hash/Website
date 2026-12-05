@@ -4,29 +4,30 @@ import { useEffect, useRef, useState } from "react";
 import { COMPANY } from "@/components/site";
 import { formatAED, resolveLine, totals } from "./catalog";
 import { useCart, useHydrated } from "./cart-store";
-import { EMIRATES, EMPTY_CUSTOMER, FIELD_LABELS, cleanCustomer, orderText, validateCustomer } from "./checkout-fields";
+import { EMIRATES, EMPTY_CUSTOMER, FIELD_LABELS, cleanCustomer, validateCustomer } from "./checkout-fields";
 import { EmptyCart, LineThumb, SummaryRows } from "./CartView";
 import { AFTER_PAYMENT, CheckoutSteps, ContactRail, NextSteps } from "@/components/details/Details";
 import PrimaryButton from "./PrimaryButton";
 import formStyles from "@/components/pages/QuoteForm.module.css";
 import styles from "@/components/pages/Shop.module.css";
 
-const WHATSAPP_NUMBER = COMPANY.phones[0].tel.replace(/\D/g, "");
-
-// Customer details + order summary. With Stripe configured, "Pay" posts the
-// cart (SKU ids and quantities only) to /api/checkout and redirects to Stripe
-// Checkout. Without it, the order goes to WhatsApp instead, pre-filled.
+// Customer details + order summary. "Pay" posts only cart ids and quantities
+// to the server, which validates the authenticated user and creates Stripe Checkout.
 // Field markup and validation follow QuoteForm.jsx.
-export default function CheckoutForm({ paymentsReady }) {
+export default function CheckoutForm({ paymentsReady, customerEmail = "" }) {
   const hydrated = useHydrated();
   const lines = useCart();
   const [values, setValues] = useState(EMPTY_CUSTOMER);
   const [errors, setErrors] = useState({});
-  const [status, setStatus] = useState(null); // "submitting" | "error" | "whatsapp" | null
+  const [status, setStatus] = useState(null); // "submitting" | "error" | "unavailable" | null
   const [online, setOnline] = useState(paymentsReady);
   const [cancelled, setCancelled] = useState(false);
   const [minDate, setMinDate] = useState(undefined);
   const summaryRef = useRef(null);
+
+  useEffect(() => {
+    if (customerEmail) setValues((prev) => ({ ...prev, email: customerEmail }));
+  }, [customerEmail]);
 
   // Set after mount so server and client HTML match.
   useEffect(() => {
@@ -60,16 +61,9 @@ export default function CheckoutForm({ paymentsReady }) {
     return true;
   }
 
-  function sendWhatsApp() {
-    if (!check()) return;
-    const text = orderText(lines, cleanCustomer(values));
-    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
-    setStatus("whatsapp");
-  }
-
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!online) return sendWhatsApp();
+    if (!online) { setStatus("unavailable"); return; }
     if (!check()) return;
     setStatus("submitting");
     try {
@@ -85,7 +79,7 @@ export default function CheckoutForm({ paymentsReady }) {
       }
       if (res.status === 503) {
         setOnline(false);
-        setStatus(null);
+        setStatus("unavailable");
         return;
       }
       setStatus("error");
@@ -222,12 +216,11 @@ export default function CheckoutForm({ paymentsReady }) {
           <div className={styles.payActions}>
             {online ? (
               <PrimaryButton type="submit" className="w-100" disabled={submitting} aria-disabled={submitting || undefined}>
-                {submitting ? "Opening secure payment…" : `Pay ${formatAED(t.total)} securely`}
+                {submitting ? "Opening Stripe Checkout…" : `Pay ${formatAED(t.total)} with Stripe`}
               </PrimaryButton>
             ) : (
-              <button type="submit" className={`${styles.btn} ${styles.btnWhatsApp} w-100`}>
-                <i className="ph ph-whatsapp-logo" aria-hidden="true"></i>
-                Send order on WhatsApp
+              <button type="button" className="tw-primary-btn w-100" disabled>
+                Stripe Checkout is unavailable
               </button>
             )}
           </div>
@@ -239,25 +232,15 @@ export default function CheckoutForm({ paymentsReady }) {
                 on the number above to confirm site details and your date.
               </p>
             )}
-            {!online && status !== "whatsapp" && (
+            {!online && (
               <p className={formStyles.note}>
-                Online card payment isn&rsquo;t switched on yet. This opens a WhatsApp chat with {COMPANY.phones[0].label} with your order filled
-                in; our team confirms it with you there.
+                Stripe Checkout is not configured for this deployment yet. Please try again later or call {COMPANY.phones[0].label}.
               </p>
             )}
             {status === "error" && (
               <p className={formStyles.status}>
                 We couldn&rsquo;t open the payment page. Please try again, or call{" "}
                 <a href={`tel:${COMPANY.phones[0].tel}`}>{COMPANY.phones[0].label}</a>.{" "}
-                <button type="button" className={styles.linkBtn} onClick={sendWhatsApp}>
-                  Send the order on WhatsApp instead
-                </button>
-              </p>
-            )}
-            {status === "whatsapp" && (
-              <p className={formStyles.status}>
-                WhatsApp should have opened in a new tab with your order. Press send there to place it. If nothing opened, call{" "}
-                <a href={`tel:${COMPANY.phones[0].tel}`}>{COMPANY.phones[0].label}</a>.
               </p>
             )}
           </div>

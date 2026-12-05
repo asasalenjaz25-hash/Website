@@ -2,14 +2,36 @@ import { randomBytes } from "node:crypto";
 import { MAX_QTY, VAT_RATE, resolveLine } from "@/components/shop/catalog";
 import { cleanCustomer, formatDate, itemLines, validateCustomer } from "@/components/shop/checkout-fields";
 import { getStripe } from "@/components/shop/stripe-server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Creates a Stripe Checkout Session for the cart. The browser sends only SKU
 // ids, quantities and an install flag; every price is looked up in catalog.js
 // here. Installation added to a product becomes its own Stripe line.
 
 const MAX_LINES = 30;
+const MAX_BODY_BYTES = 32_768;
 
 const fail = (status, error, details) => Response.json({ error, ...details }, { status });
+
+async function readBoundedJson(request) {
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new RangeError("request too large");
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  text += decoder.decode();
+  return JSON.parse(text);
+}
 
 function orderRef() {
   const d = new Date();
@@ -18,13 +40,23 @@ function orderRef() {
 }
 
 export async function POST(request) {
+  const origin = request.headers.get("origin");
+  if (!origin || origin !== new URL(request.url).origin) return fail(403, "invalid_origin");
+  if (Number(request.headers.get("content-length") || 0) > MAX_BODY_BYTES) return fail(413, "request_too_large");
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return fail(503, "authentication_unavailable");
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user?.email) return fail(401, "sign_in_required");
+
   const stripe = getStripe();
   if (!stripe) return fail(503, "payments_unavailable");
 
   let body;
   try {
-    body = await request.json();
-  } catch {
+    body = await readBoundedJson(request);
+  } catch (error) {
+    if (error instanceof RangeError) return fail(413, "request_too_large");
     return fail(400, "invalid_json");
   }
 
@@ -44,7 +76,8 @@ export async function POST(request) {
     lines.push(line);
   }
 
-  const customer = cleanCustomer(body?.customer);
+  // The verified account owns this order. Ignore any email supplied by the browser.
+  const customer = cleanCustomer({ ...body?.customer, email: user.email });
   const errors = validateCustomer(customer);
   if (Object.keys(errors).length) return fail(400, "invalid_customer", { fields: Object.keys(errors) });
 
@@ -92,15 +125,11 @@ export async function POST(request) {
     items: itemLines(lines.map((l) => ({ sku: l.id, qty: l.qty, install: l.install }))).join("; ").slice(0, 500),
   };
 
-  const origin = process.env.SITE_URL || new URL(request.url).origin;
+  const siteOrigin = process.env.SITE_URL || new URL(request.url).origin;
 
   try {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
-      // Ask for cards explicitly instead of relying on the Dashboard's automatic
-      // payment-method settings (which can leave AED with no method at all).
-      // Apple Pay and Google Pay still appear: Checkout offers them as card wallets.
-      payment_method_types: ["card"],
       line_items: lineItems,
       customer_email: customer.email,
       client_reference_id: ref,
@@ -108,9 +137,10 @@ export async function POST(request) {
       payment_intent_data: { description: `ASAS Alenjaz order ${ref}`, metadata },
       submit_type: "pay",
       locale: "en",
-      success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/checkout?cancelled=1`,
-    });
+      success_url: `${siteOrigin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteOrigin}/checkout?cancelled=1`,
+      integration_identifier: `asas_shop_${randomBytes(4).toString("hex")}`,
+    }, { idempotencyKey: ref });
     return Response.json({ url: session.url, ref });
   } catch (error) {
     console.error("[checkout] Stripe session failed:", error?.message);

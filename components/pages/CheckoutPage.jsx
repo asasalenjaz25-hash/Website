@@ -3,7 +3,7 @@ import CheckoutForm from "@/components/shop/CheckoutForm";
 import ShopHero from "@/components/shop/ShopHero";
 import styles from "./Shop.module.css";
 
-export default function CheckoutPage({ paymentsReady }) {
+export default function CheckoutPage({ paymentsReady, customerEmail }) {
   return (
     <PageShell>
       <ShopHero
@@ -12,7 +12,7 @@ export default function CheckoutPage({ paymentsReady }) {
       />
       <section className={styles.pageBody}>
         <div className={"container"}>
-          <CheckoutForm paymentsReady={paymentsReady} />
+          <CheckoutForm paymentsReady={paymentsReady} customerEmail={customerEmail} />
         </div>
       </section>
     </PageShell>
